@@ -101,6 +101,13 @@ export const en: Dictionary = {
       { title: "Ongoing support", text: "We stay available after launch to help you." },
     ],
   },
+  promo: {
+    title: "Black Friday",
+    offer: "20% off all our websites and software",
+    until: "Until Tuesday, December 1",
+    badge: "20% off · Black Friday",
+    oldPrice: "Previous price",
+  },
   pricing: {
     title: "Our pricing",
     tabsLabel: "Type of plan",

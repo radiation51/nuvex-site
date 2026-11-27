@@ -101,6 +101,13 @@ export const fr = {
       { title: "Accompagnement", text: "On reste disponibles après la mise en ligne pour vous aider." },
     ],
   },
+  promo: {
+    title: "Black Friday",
+    offer: "−20 % sur tous nos sites web et logiciels",
+    until: "Jusqu'au mardi 1er décembre",
+    badge: "−20 % Black Friday",
+    oldPrice: "Ancien prix",
+  },
   pricing: {
     title: "Nos offres",
     tabsLabel: "Type d'offre",

@@ -6,6 +6,7 @@ import { Check, ChevronDown, CircleHelp, Globe, Monitor, Sparkles } from "lucide
 import { offerIcons } from "@/components/ui/pricing-module";
 import { useI18n } from "@/components/i18n-provider";
 import { formatDA } from "@/lib/format";
+import { PROMO, promoPrice, usePromoActive } from "@/lib/promo";
 import type { Offer } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -41,7 +42,14 @@ export function OfferSelect({
   const none = noneLabel ?? t.contact.dontKnow;
   const all = lists.flatMap((g) => g.items);
   const selected = all.find((o) => (o.value ?? o.name) === value);
-  const price = (o: Offer) => (o.price === null ? t.pricing.onQuote : formatDA(o.price, lang));
+  // Black Friday : prix réduit dans la liste des sites et logiciels (pas dans celle du suivi annuel).
+  const promo = usePromoActive() && !groups;
+  const price = (o: Offer) =>
+    o.price === null
+      ? t.pricing.onQuote
+      : promo
+        ? `${formatDA(promoPrice(o.price), lang)} (−${PROMO.percent} %)`
+        : formatDA(o.price, lang);
 
   // Position de chaque ligne dans la liste : sert au petit décalage de l'animation d'apparition.
   let row = 0;

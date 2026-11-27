@@ -12,6 +12,7 @@ import { GlassPanel } from "@/components/site/glass-panel";
 import { Loader } from "@/components/ui/loader";
 import { SectionHeading } from "@/components/site/section-heading";
 import { SELECT_OFFER_EVENT, formatDA, whatsappLink } from "@/lib/format";
+import { promoPrice, usePromoActive } from "@/lib/promo";
 import { formsViaWhatsApp } from "@/lib/supabase";
 import type { Offer, Settings } from "@/lib/types";
 import { WhatsAppIcon } from "@/components/site/whatsapp-icon";
@@ -261,6 +262,7 @@ function SuccessPanel({
   onReset: () => void;
 }) {
   const { t: all, lang } = useI18n();
+  const promo = usePromoActive();
   const t = all.contact;
   const thanks = name ? ` ${name}` : "";
   return (
@@ -312,7 +314,7 @@ function SuccessPanel({
           <p className="flex justify-between gap-3">
             <span className="text-muted-foreground">{t.chosenOffer}</span>
             <strong>
-              {offer.name} · {offer.price != null ? fill(t.fromPrice, { price: formatDA(offer.price, lang) }) : t.onQuote}
+              {offer.name} · {offer.price != null ? fill(t.fromPrice, { price: formatDA(promo ? promoPrice(offer.price) : offer.price, lang) }) : t.onQuote}
             </strong>
           </p>
         )}

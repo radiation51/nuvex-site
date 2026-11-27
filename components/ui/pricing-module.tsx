@@ -35,6 +35,7 @@ import { formatDA, selectOffer } from "@/lib/format";
 import type { Offer } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { useI18n } from "@/components/i18n-provider";
+import { PROMO, promoPrice, usePromoActive } from "@/lib/promo";
 
 export type { PlanFeature } from "@/lib/types";
 
@@ -95,6 +96,7 @@ export function PricingModule({ id = "offres", title, groups, after, className }
   const [active, setActive] = React.useState(groups[0].id);
   const group = groups.find((g) => g.id === active) ?? groups[0];
   const groupIds = groups.map((g) => g.id).join(" ");
+  const promo = usePromoActive() && PROMO.groups.includes(group.id);
 
   // Les liens « #offres » ouvrent le 1er onglet, « #logiciels » l'onglet correspondant (menu, accueil, footer).
   React.useEffect(() => {
@@ -180,8 +182,8 @@ export function PricingModule({ id = "offres", title, groups, after, className }
               exit={{ opacity: 0, y: -12 }}
               transition={{ duration: 0.25 }}
             >
-              <PlanWallet plans={group.plans} priceLabel={group.priceLabel} />
-              <PlanGrid plans={group.plans} priceLabel={group.priceLabel} chooseLabel={group.chooseLabel} />
+              <PlanWallet plans={group.plans} priceLabel={group.priceLabel} promo={promo} />
+              <PlanGrid plans={group.plans} priceLabel={group.priceLabel} chooseLabel={group.chooseLabel} promo={promo} />
               {group.footnote && <p className="mt-10 text-center text-sm text-muted-foreground">{group.footnote}</p>}
             </motion.div>
           </AnimatePresence>
@@ -196,7 +198,7 @@ export function PricingModule({ id = "offres", title, groups, after, className }
  * Téléphone : « portefeuille » d'offres. Toutes les cartes sont fermées (nom, description, prix),
  * la flèche en bas à droite ouvre le détail d'une seule carte à la fois.
  */
-function PlanWallet({ plans, priceLabel }: { plans: Offer[]; priceLabel?: string }) {
+function PlanWallet({ plans, priceLabel, promo }: { plans: Offer[]; priceLabel?: string; promo?: boolean }) {
   const { t: all, lang, href } = useI18n();
   const t = all.pricing;
   const [open, setOpen] = React.useState<string | null>(null);
@@ -256,9 +258,13 @@ function PlanWallet({ plans, priceLabel }: { plans: Offer[]; priceLabel?: string
                 <span className={cn("block text-[11px] font-medium tracking-wider uppercase", plan.popular ? "text-white/60" : "text-muted-foreground")}>
                   {onQuote ? t.freeQuote : (priceLabel ?? t.from)}
                 </span>
-                <span className="font-heading text-2xl font-bold whitespace-nowrap">
-                  {onQuote ? t.onQuote : formatDA(plan.price!, lang)}
-                </span>
+                {promo && !onQuote ? (
+                  <PromoPrice price={plan.price!} popular={plan.popular} className="text-2xl" />
+                ) : (
+                  <span className="font-heading text-2xl font-bold whitespace-nowrap">
+                    {onQuote ? t.onQuote : formatDA(plan.price!, lang)}
+                  </span>
+                )}
               </div>
 
               {/* Choisir directement, ou ouvrir le détail */}
@@ -375,7 +381,7 @@ function PlanWallet({ plans, priceLabel }: { plans: Offer[]; priceLabel?: string
 }
 
 /** Tablette et PC : grille des cartes d'offres. */
-function PlanGrid({ plans, priceLabel, chooseLabel }: { plans: Offer[]; priceLabel?: string; chooseLabel?: string }) {
+function PlanGrid({ plans, priceLabel, chooseLabel, promo }: { plans: Offer[]; priceLabel?: string; chooseLabel?: string; promo?: boolean }) {
   const { t: all, lang, href } = useI18n();
   const t = all.pricing;
   return (
@@ -448,7 +454,11 @@ function PlanGrid({ plans, priceLabel, chooseLabel }: { plans: Offer[]; priceLab
                         <span className={cn("text-xs font-medium uppercase tracking-wider", plan.popular ? "text-white/60" : "text-muted-foreground")}>
                           {priceLabel ?? t.from}
                         </span>
-                        <div className="font-heading text-3xl font-bold whitespace-nowrap">{formatDA(plan.price!, lang)}</div>
+                        {promo ? (
+                          <PromoPrice price={plan.price!} popular={plan.popular} className="justify-center text-3xl" />
+                        ) : (
+                          <div className="font-heading text-3xl font-bold whitespace-nowrap">{formatDA(plan.price!, lang)}</div>
+                        )}
                       </>
                     )}
                   </div>
@@ -504,6 +514,25 @@ function PlanGrid({ plans, priceLabel, chooseLabel }: { plans: Offer[]; priceLab
           </motion.div>
         );
       })}
+    </div>
+  );
+}
+
+/** Prix Black Friday : nouveau prix, ancien prix barré, petite étiquette « −20 % ». */
+function PromoPrice({ price, popular, className }: { price: number; popular?: boolean; className?: string }) {
+  const { t, lang } = useI18n();
+  return (
+    <div className={cn("flex flex-wrap items-baseline gap-x-2 gap-y-1", className)}>
+      <span className="font-heading font-bold whitespace-nowrap">{formatDA(promoPrice(price), lang)}</span>
+      <del className={cn("text-base font-medium whitespace-nowrap", popular ? "text-white/55" : "text-muted-foreground")}>
+        <span className="sr-only">{t.promo.oldPrice} : </span>
+        {formatDA(price, lang)}
+      </del>
+      <span className="basis-full">
+        <span className="inline-block rounded-full bg-black px-2.5 py-0.5 text-[11px] font-bold text-lime ring-1 ring-lime/40">
+          {t.promo.badge}
+        </span>
+      </span>
     </div>
   );
 }
