@@ -1,5 +1,5 @@
 import { cookies } from "next/headers";
-import { ADMIN_COOKIE, ADMIN_COOKIE_MAX_AGE, adminToken, readAdminPassword, safeEqual } from "@/lib/admin-auth";
+import { ADMIN_COOKIE, adminToken, createSessionToken, readAdminPassword, safeEqual } from "@/lib/admin-auth";
 import { blockedFor, clearFailures, formatDuration, registerFailure } from "@/lib/login-guard";
 import { clientIp, isRateLimited } from "@/lib/rate-limit";
 
@@ -41,18 +41,18 @@ export async function POST(request: Request) {
   }
 
   await clearFailures(ip);
-  (await cookies()).set(ADMIN_COOKIE, await adminToken(expected), {
+  // Pas de durée de vie : le cookie est effacé à la fermeture du navigateur (et expire de toute façon après 12 h).
+  (await cookies()).set(ADMIN_COOKIE, await createSessionToken(expected), {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
-    sameSite: "lax",
+    sameSite: "strict",
     path: "/",
-    maxAge: ADMIN_COOKIE_MAX_AGE,
   });
   return Response.json({ ok: true });
 }
 
-/** Déconnexion : supprime le cookie. */
+/** Déconnexion : supprime le cookie. Indique aussi si l'admin est protégé (en local sans mot de passe : non). */
 export async function DELETE() {
   (await cookies()).delete(ADMIN_COOKIE);
-  return Response.json({ ok: true });
+  return Response.json({ ok: true, passwordRequired: Boolean(readAdminPassword()) });
 }

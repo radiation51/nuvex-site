@@ -8,6 +8,9 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { LoadingScreen } from "@/components/ui/loader";
 
+/** Marque l'onglet où le mot de passe a été tapé : un autre onglet (ou un onglet rouvert) devra le redemander. */
+export const ADMIN_TAB_KEY = "nuvex_admin_tab";
+
 export function AdminPasswordForm({ notConfigured }: { notConfigured: boolean }) {
   const [password, setPassword] = React.useState("");
   const [show, setShow] = React.useState(false);
@@ -30,6 +33,9 @@ export function AdminPasswordForm({ notConfigured }: { notConfigured: boolean })
     const json = res ? await res.json().catch(() => ({})) : {};
     if (res?.ok) {
       setSuccess(true);
+      try {
+        sessionStorage.setItem(ADMIN_TAB_KEY, "1");
+      } catch {}
       // Même adresse (secrète) : le serveur affiche maintenant l'admin.
       window.location.reload();
       return;

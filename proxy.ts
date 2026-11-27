@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { ADMIN_COOKIE, adminToken, readAdminPassword, readAdminPath, safeEqual } from "@/lib/admin-auth";
+import { ADMIN_COOKIE, isValidSessionToken, readAdminPassword, readAdminPath } from "@/lib/admin-auth";
 import { LOCALE_COOKIE, defaultLocale, hasLocale } from "@/lib/i18n/config";
 
 // 1. Admin : à l'adresse « /admin » (ou à l'adresse secrète ADMIN_PATH si elle est définie), puis mot de passe.
@@ -23,7 +23,7 @@ export async function proxy(request: NextRequest) {
     }
 
     const cookie = request.cookies.get(ADMIN_COOKIE)?.value ?? "";
-    const loggedIn = cookie !== "" && safeEqual(cookie, await adminToken(password));
+    const loggedIn = await isValidSessionToken(cookie, password);
     return NextResponse.rewrite(new URL(loggedIn ? "/admin" : "/admin/connexion", request.url));
   }
 

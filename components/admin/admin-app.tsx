@@ -34,6 +34,7 @@ import { ReservationsPanel } from "@/components/admin/reservations-panel";
 import { ReviewsPanel } from "@/components/admin/reviews-panel";
 import { SettingsPanel } from "@/components/admin/settings-panel";
 import { VisitorsPanel } from "@/components/admin/visitors-panel";
+import { ADMIN_TAB_KEY } from "@/components/admin/password-form";
 import { Loading } from "@/components/admin/ui-bits";
 import { Loader, LoadingScreen } from "@/components/ui/loader";
 import { createDemoSupabase, resetDemo } from "@/lib/demo-supabase";
@@ -114,6 +115,24 @@ export function AdminApp() {
   const [supabase] = React.useState<SupabaseClient>(() => (demo ? createDemoSupabase() : createRemoteSupabase()));
   const [session, setSession] = React.useState<Session | null | undefined>(undefined);
   const [isAdmin, setIsAdmin] = React.useState<boolean | null>(null);
+  // Sécurité : l'admin ne s'ouvre que dans l'onglet où le mot de passe a été tapé.
+  // Onglet fermé puis rouvert, nouvel onglet… → déconnexion avant d'afficher quoi que ce soit.
+  const [tabOk, setTabOk] = React.useState(false);
+
+  React.useEffect(() => {
+    let known = false;
+    try {
+      known = sessionStorage.getItem(ADMIN_TAB_KEY) === "1";
+    } catch {}
+    const check = known
+      ? Promise.resolve(true)
+      : fetch("/api/admin/connexion", { method: "DELETE" })
+          .then((res) => res.json())
+          // En local sans mot de passe : accès libre. Sinon → page du mot de passe.
+          .then((json: { passwordRequired?: boolean }) => !json.passwordRequired)
+          .catch(() => false);
+    check.then((ok) => (ok ? setTabOk(true) : window.location.reload()));
+  }, []);
 
   React.useEffect(() => {
     supabase.auth.getSession().then(({ data }) => setSession(data.session));
@@ -126,7 +145,7 @@ export function AdminApp() {
     supabase.rpc("is_admin").then(({ data }) => setIsAdmin(data === true));
   }, [supabase, session]);
 
-  if (session === undefined || (session && isAdmin === null)) {
+  if (!tabOk || session === undefined || (session && isAdmin === null)) {
     return (
       <main className="grid min-h-screen place-items-center p-6">
         <Loader secure title="Espace admin" messages={["Ouverture de votre espace…", "Chargement de vos données…", "Encore un instant…"]} />
@@ -189,14 +208,20 @@ function Dashboard({ supabase, demo }: { supabase: SupabaseClient; demo: boolean
 
   const navItems = nav.flatMap((g) => g.items);
 
-  // Ferme la session admin (cookie du mot de passe) puis retourne à la page de connexion.
+  // Ferme la session admin (cookie du mot de passe) puis retourne à la page de connexion,
+  // ou va sur le site (« Voir le site » déconnecte aussi).
   const [loggingOut, setLoggingOut] = React.useState(false);
-  const logout = async () => {
+  const logout = async (goTo?: string) => {
     setLoggingOut(true);
+    try {
+      sessionStorage.removeItem(ADMIN_TAB_KEY);
+    } catch {}
     await fetch("/api/admin/connexion", { method: "DELETE" }).catch(() => {});
     if (!demo) await supabase.auth.signOut();
-    window.location.reload(); // l'adresse secrète réaffiche la page de connexion
+    if (goTo) window.location.href = goTo;
+    else window.location.reload(); // l'adresse secrète réaffiche la page de connexion
   };
+  const viewSite = () => logout("/");
 
   return (
     <div className="min-h-screen bg-muted/40">
@@ -265,13 +290,13 @@ function Dashboard({ supabase, demo }: { supabase: SupabaseClient; demo: boolean
             ))}
           </nav>
           <div className="grid gap-1 border-t pt-3">
-            <a href="/" target="_blank" className="flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm text-muted-foreground hover:bg-muted hover:text-foreground">
+            <button type="button" onClick={viewSite} className="flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm text-muted-foreground hover:bg-muted hover:text-foreground">
               <ExternalLink className="size-4" />
               Voir le site
-            </a>
+            </button>
             <button
               type="button"
-              onClick={logout}
+              onClick={() => logout()}
               className="flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm text-muted-foreground hover:bg-muted hover:text-foreground"
             >
               <LogOut className="size-4" />
@@ -289,10 +314,10 @@ function Dashboard({ supabase, demo }: { supabase: SupabaseClient; demo: boolean
                 NUVEX admin
               </span>
               <div className="flex gap-1">
-                <a href="/" target="_blank" className="grid size-9 place-items-center rounded-lg hover:bg-muted" aria-label="Voir le site">
+                <button type="button" onClick={viewSite} className="grid size-9 place-items-center rounded-lg hover:bg-muted" aria-label="Voir le site">
                   <ExternalLink className="size-4" />
-                </a>
-                <button type="button" onClick={logout} className="grid size-9 place-items-center rounded-lg hover:bg-muted" aria-label="Déconnexion">
+                </button>
+                <button type="button" onClick={() => logout()} className="grid size-9 place-items-center rounded-lg hover:bg-muted" aria-label="Déconnexion">
                   <LogOut className="size-4" />
                 </button>
               </div>

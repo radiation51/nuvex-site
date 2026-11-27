@@ -14,7 +14,8 @@ export function readAdminPath() {
 }
 
 export const ADMIN_COOKIE = "nuvex_admin";
-export const ADMIN_COOKIE_MAX_AGE = 60 * 60 * 24 * 30; // 30 jours
+/** Durée maximale d'une connexion admin, même si l'onglet reste ouvert (vérifiée par le serveur). */
+export const ADMIN_SESSION_MS = 12 * 60 * 60 * 1000; // 12 heures
 
 // Noms acceptés pour la variable (le 2e est celui créé sur Netlify).
 const PASSWORD_VARS = ["ADMIN_PASSWORD", "ADMINPASSWORDNUVEX"] as const;
@@ -28,12 +29,24 @@ export function readAdminPassword() {
   return "";
 }
 
-/** Jeton stocké dans le cookie : empreinte du mot de passe (le mot de passe lui-même n'est jamais stocké). */
-export async function adminToken(password: string) {
+/** Empreinte du mot de passe (le mot de passe lui-même n'est jamais stocké). */
+export async function adminToken(password: string, message = "nuvex-admin-v1") {
   const enc = new TextEncoder();
   const key = await crypto.subtle.importKey("raw", enc.encode(password), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
-  const signature = await crypto.subtle.sign("HMAC", key, enc.encode("nuvex-admin-v1"));
+  const signature = await crypto.subtle.sign("HMAC", key, enc.encode(message));
   return Array.from(new Uint8Array(signature), (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+/** Jeton du cookie : date de fin + signature. Il devient invalide tout seul après ADMIN_SESSION_MS. */
+export async function createSessionToken(password: string) {
+  const expires = Date.now() + ADMIN_SESSION_MS;
+  return `${expires}.${await adminToken(password, `nuvex-admin-v2:${expires}`)}`;
+}
+
+export async function isValidSessionToken(token: string, password: string) {
+  const [expires, signature = ""] = token.split(".");
+  if (!(Number(expires) > Date.now())) return false;
+  return safeEqual(signature, await adminToken(password, `nuvex-admin-v2:${expires}`));
 }
 
 /** Vrai si la requête porte un cookie de session admin valide (en local sans mot de passe : toujours vrai). */
@@ -41,7 +54,7 @@ export async function isAdminRequest(request: Request) {
   const password = readAdminPassword();
   if (!password) return process.env.NODE_ENV !== "production";
   const cookie = request.headers.get("cookie")?.match(new RegExp(`(?:^|;\\s*)${ADMIN_COOKIE}=([^;]+)`))?.[1] ?? "";
-  return cookie !== "" && safeEqual(cookie, await adminToken(password));
+  return isValidSessionToken(decodeURIComponent(cookie), password);
 }
 
 /** Comparaison à durée constante. */

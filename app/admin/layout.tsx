@@ -8,7 +8,8 @@ export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   // Admin installable comme une application (notifications sur iPhone).
   appleWebApp: { capable: true, title: "NUVEX", statusBarStyle: "default" },
-  icons: { apple: "/icons/icon-180.png" },
+  // Logo NUVEX dans l'onglet (comme sur le site) : à préciser ici, sinon « apple » le remplace.
+  icons: { icon: { url: "/icon.svg", type: "image/svg+xml" }, apple: "/icons/icon-180.png" },
 };
 
 export const viewport: Viewport = { themeColor: "#3448e8" };
