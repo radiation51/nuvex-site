@@ -6,6 +6,7 @@ import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { Menu, X } from "lucide-react";
 import { useI18n } from "@/components/i18n-provider";
 import { LanguageSwitcher } from "@/components/site/language-switcher";
+import { PromoBanner } from "@/components/site/promo-banner";
 import { cn } from "@/lib/utils";
 
 // Sections de l'accueil (« / » devant : les liens marchent aussi depuis les autres pages).
@@ -20,10 +21,24 @@ function useNavLinks() {
   return links;
 }
 
+/**
+ * Next.js ne refait pas défiler la page si l'adresse a déjà le même « #section »
+ * (ex. : clic sur « Devis gratuit », on remonte, on reclique → rien). Si la section
+ * est sur la page actuelle, on y va nous-mêmes ; sinon, navigation normale.
+ */
+function goToSection(e: React.MouseEvent<HTMLAnchorElement>, url: string) {
+  const id = url.split("#")[1];
+  const target = id ? document.getElementById(id) : null;
+  if (!target || e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+  e.preventDefault();
+  if (location.hash !== `#${id}`) history.pushState(null, "", url);
+  target.scrollIntoView();
+}
+
 export function Logo({ className, light }: { className?: string; light?: boolean }) {
   const { href } = useI18n();
   return (
-    <Link href={href("/#accueil")} className={cn("flex items-center gap-2 font-heading text-xl font-bold tracking-tight", className)}>
+    <Link href={href("/#accueil")} onClick={(e) => goToSection(e, href("/#accueil"))} className={cn("flex items-center gap-2 font-heading text-xl font-bold tracking-tight", className)}>
       <span
         className={cn(
           "grid size-8 place-items-center rounded-lg text-sm transition-colors",
@@ -63,6 +78,7 @@ export function Header({ solid = false }: { solid?: boolean }) {
         onPhoto ? "bg-transparent text-white" : "border-b bg-background/85 text-foreground backdrop-blur-lg"
       )}
     >
+      <PromoBanner />
       <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 md:px-8">
         <Logo light={onPhoto} />
 
@@ -76,6 +92,7 @@ export function Header({ solid = false }: { solid?: boolean }) {
             <Link
               key={link.href}
               href={link.href}
+              onClick={(e) => goToSection(e, link.href)}
               onMouseEnter={() => setHovered(link.href)}
               onFocus={() => setHovered(link.href)}
               className={cn(
@@ -106,6 +123,7 @@ export function Header({ solid = false }: { solid?: boolean }) {
           <LanguageSwitcher light={onPhoto} className="me-1 sm:me-2" />
           <Link
             href={href("/#contact")}
+            onClick={(e) => goToSection(e, href("/#contact"))}
             className={cn(
               "tap hidden rounded-full px-4 py-2 text-sm font-semibold whitespace-nowrap sm:inline-flex",
               onPhoto
@@ -162,7 +180,10 @@ export function Header({ solid = false }: { solid?: boolean }) {
                 >
                   <Link
                     href={link.href}
-                    onClick={() => setOpen(false)}
+                    onClick={(e) => {
+                      setOpen(false);
+                      goToSection(e, link.href);
+                    }}
                     className="tap -mx-3 block rounded-xl px-3 py-3 text-base font-medium hover:bg-muted active:bg-primary/[0.08] active:text-primary"
                   >
                     {link.name}
@@ -172,7 +193,10 @@ export function Header({ solid = false }: { solid?: boolean }) {
             </ul>
             <Link
               href={href("/#contact")}
-              onClick={() => setOpen(false)}
+              onClick={(e) => {
+                setOpen(false);
+                goToSection(e, href("/#contact"));
+              }}
               className="tap block rounded-full bg-primary py-3 text-center font-semibold text-primary-foreground hover:bg-primary/90"
             >
               {t.nav.quoteLong}
